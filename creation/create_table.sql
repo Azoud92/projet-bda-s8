@@ -7,12 +7,21 @@ DROP TABLE IF EXISTS Evenement CASCADE;
 DROP TABLE IF EXISTS Billet CASCADE;
 DROP TABLE IF EXISTS Phase CASCADE;
 DROP TABLE IF EXISTS CreneauConnexion CASCADE;
+DROP TABLE IF EXISTS UtilisateurCreneau CASCADE;
 DROP TABLE IF EXISTS FileAttente CASCADE;
 DROP TABLE IF EXISTS RegleResa CASCADE;
+DROP TABLE IF EXISTS RegleResaStatut CASCADE;
+DROP TABLE IF EXISTS RegleResaEvenement CASCADE;
 DROP TABLE IF EXISTS RegleQuota CASCADE;
 DROP TABLE IF EXISTS RegleTarif CASCADE;
 DROP TABLE IF EXISTS RegleAnnulation CASCADE;
 DROP TABLE IF EXISTS RegleEchange CASCADE;
+
+-- Suppression des types énumérés
+DROP TYPE IF EXISTS mode_paiement_enum CASCADE;
+DROP TYPE IF EXISTS categorie_billet_enum CASCADE;
+DROP TYPE IF EXISTS statut_billet_enum CASCADE;
+DROP TYPE IF EXISTS type_annulation_enum CASCADE;
 
 -- Création des types énumérés
 
@@ -129,13 +138,19 @@ CREATE TABLE Phase (
 
 -- Creneaux de connexion pour les réservations
 CREATE TABLE CreneauConnexion (
-    id_creneau SERIAL NOT NULL,
+    id_creneau SERIAL PRIMARY KEY,
     id_even INT NOT NULL REFERENCES Evenement(id_even) ON DELETE CASCADE,
     debut_creneau TIMESTAMP NOT NULL,
     fin_creneau TIMESTAMP NOT NULL,
     phase VARCHAR(50) NOT NULL REFERENCES Phase(nom_phase) ON DELETE CASCADE,
-    CONSTRAINT chk_dates_valides CHECK (debut_creneau < fin_creneau),
-    PRIMARY KEY (id_creneau, id_even)
+    CONSTRAINT chk_dates_valides CHECK (debut_creneau < fin_creneau)
+);
+
+-- Table de jointure entre Utilisateur et Creneau
+CREATE TABLE UtilisateurCreneau (
+    id_utilisateur INT REFERENCES Utilisateur(id_utilisateur) ON DELETE CASCADE,
+    id_creneau INT REFERENCES CreneauConnexion(id_creneau) ON DELETE CASCADE,
+    PRIMARY KEY (id_utilisateur, id_creneau)
 );
 
 -- File d'attente pour les réservations pour la régulation des flux
