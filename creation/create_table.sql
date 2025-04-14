@@ -223,3 +223,9 @@ CREATE TABLE RegleEchange (
     CONSTRAINT chk_plafond_revente CHECK (plafond_revente > 0),
     CONSTRAINT chk_delai_revente CHECK (delai_revente > CURRENT_TIMESTAMP)
 );
+
+-- Table TEMPS pour le contrôle du temps
+CREATE TABLE TEMPS (
+    jour INTEGER NOT NULL,
+    heure INTEGER NOT NULL CHECK (heure >= 0 AND heure < 24)
+);

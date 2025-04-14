@@ -398,3 +398,23 @@ CREATE TRIGGER verifier_place_file_update
 BEFORE UPDATE OF numero_place_file ON FileAttente
 FOR EACH ROW
 EXECUTE PROCEDURE verifier_coherence_place_file();
+
+-- Controle de la table TEMPS
+CREATE OR REPLACE FUNCTION controle_temps() RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OPNAME = ’UPDATE’ THEN
+    IF NEW.jour < OLD.jour THEN RAISE EXCEPTION ’Impossible’;
+    ELSIF NEW.jour = OLD.jour AND NEW.heure < OLD.heure
+    THEN RAISE EXCEPTION ’Impossible’;
+    END IF;
+  ELSIF TG_OPNAME = ’INSERT’ THEN
+    IF (SELECT COUNT(*) FROM TEMPS) > 0 THEN RAISE EXCEPTION ’Impossible’;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER controle_temps_trigger BEFORE UPDATE OR INSERT ON TEMPS
+FOR EACH ROW
+EXECUTE PROCEDURE controle_temps();
