@@ -124,10 +124,10 @@ EXECUTE PROCEDURE retirer_points_fidelite();
 CREATE OR REPLACE FUNCTION verifier_unicite_nom_billet()
 RETURNS TRIGGER AS $$
 DECLARE
-  id_utilisateur INT;
+  user_id INT;
 BEGIN
   -- On récup. l'utilisateur concerné via la réservation
-  SELECT r.id_utilisateur INTO id_utilisateur
+  SELECT r.id_utilisateur INTO user_id
   FROM Reservation r
   WHERE r.id_resa = NEW.id_resa;
 
@@ -137,7 +137,7 @@ BEGIN
     SELECT 1
     FROM Billet b
     JOIN Reservation r ON b.id_resa = r.id_resa
-    WHERE r.id_utilisateur = id_utilisateur
+    WHERE r.id_utilisateur = user_id
       AND b.id_even = NEW.id_even
       AND LOWER(b.nom_billet) = LOWER(NEW.nom_billet)
       AND LOWER(b.prenom_billet) = LOWER(NEW.prenom_billet)
@@ -224,25 +224,26 @@ EXECUTE PROCEDURE verifier_annulation_billet_24h();
 CREATE OR REPLACE FUNCTION verifier_quota_utilisateur()
 RETURNS TRIGGER AS $$
 DECLARE
-  id_utilisateur INT;
+  user_id INT;
+  resa_date TIMESTAMP;
   statut_utilisateur VARCHAR(50);
   quota_max INT;
   total_billets_utilisateur INT;
 BEGIN
-  -- On récup. l'utilisateur lié au billet
-  SELECT r.id_utilisateur INTO id_utilisateur
+  -- On récup. l'utilisateur lié au billet et la date de réservation
+  SELECT r.id_utilisateur, r.date_resa INTO user_id, resa_date
   FROM Reservation r
   WHERE r.id_resa = NEW.id_resa;
 
   -- On récup. le statut Accor actif de l'utilisateur (celui en cours de validité)
   SELECT us.nom_statut INTO statut_utilisateur
   FROM UtilisateurStatut us
-  WHERE us.id_utilisateur = id_utilisateur
-    AND CURRENT_TIMESTAMP BETWEEN us.debut_acquisition AND us.fin_acquisition
+  WHERE us.id_utilisateur = user_id
+    AND resa_date BETWEEN us.debut_acquisition AND us.fin_acquisition
   LIMIT 1;
 
   IF statut_utilisateur IS NULL THEN
-    RAISE EXCEPTION 'Statut Accor introuvable ou inactif pour l''utilisateur %.', id_utilisateur;
+    RAISE EXCEPTION 'Statut Accor introuvable ou inactif pour l''utilisateur %.', user_id;
   END IF;
 
   -- Pour chaque règle applicable à l'événement + statut Accor de l'utilisateur
@@ -259,13 +260,13 @@ BEGIN
     SELECT COUNT(*) INTO total_billets_utilisateur
     FROM Billet b
     JOIN Reservation r ON r.id_resa = b.id_resa
-    WHERE r.id_utilisateur = id_utilisateur
+    WHERE r.id_utilisateur = user_id
       AND b.id_even = NEW.id_even
       AND b.statut_billet != 'Annulé';
 
     IF total_billets_utilisateur >= quota_max THEN
       RAISE EXCEPTION 'Quota dépassé pour % (% - statut %), événement % : max % billets.',
-        id_utilisateur, NEW.nom_billet, statut_utilisateur, NEW.id_even, quota_max;
+        user_id, NEW.nom_billet, statut_utilisateur, NEW.id_even, quota_max;
     END IF;
   END LOOP;
 
@@ -305,7 +306,7 @@ EXECUTE PROCEDURE interdire_modification_post_evenement();
 CREATE OR REPLACE FUNCTION attribuer_utilisateur_creneau()
 RETURNS TRIGGER AS $$
 DECLARE
-  id_utilisateur INT;
+  user_id INT;
   id_evenement INT := NEW.id_even;
   id_creneau_sel INT;
 BEGIN
@@ -315,7 +316,7 @@ BEGIN
   END IF;
 
   -- On récup. l'utilisateur depuis la réservation
-  SELECT r.id_utilisateur INTO id_utilisateur
+  SELECT r.id_utilisateur INTO user_id
   FROM Reservation r
   WHERE r.id_resa = NEW.id_resa;
 
@@ -324,7 +325,7 @@ BEGIN
     SELECT 1
     FROM UtilisateurCreneau uc
     JOIN CreneauConnexion cc ON uc.id_creneau = cc.id_creneau
-    WHERE uc.id_utilisateur = id_utilisateur
+    WHERE uc.id_utilisateur = user_id
       AND cc.id_even = id_evenement
   ) THEN
     RETURN NEW;
@@ -347,7 +348,7 @@ BEGIN
 
   -- Attribution du créneau
   INSERT INTO UtilisateurCreneau(id_utilisateur, id_creneau)
-  VALUES (id_utilisateur, id_creneau_sel);
+  VALUES (user_id, id_creneau_sel);
 
   RETURN NEW;
 END;

@@ -1,27 +1,13 @@
-id_creneau,id_even,debut_creneau,fin_creneau,phase
-1,1,2025-04-03 20:00:00,2025-04-10 20:00:00,Prévente
-2,1,2025-04-12 20:00:00,2025-05-02 20:00:00,Vente générale
-3,1,2025-05-03 15:00:00,2025-05-03 20:00:00,Dernière minute
-4,2,2025-04-12 17:00:00,2025-05-02 17:00:00,Vente générale
-5,3,2025-03-16 21:00:00,2025-03-23 21:00:00,Prévente
-6,3,2025-03-25 21:00:00,2025-04-14 21:00:00,Vente générale
-7,3,2025-04-15 16:00:00,2025-04-15 21:00:00,Dernière minute
-8,4,2025-03-25 18:00:00,2025-04-14 18:00:00,Vente générale
-9,5,2025-04-17 20:00:00,2025-04-24 20:00:00,Prévente
-10,5,2025-04-26 20:00:00,2025-05-16 20:00:00,Vente générale
-11,5,2025-05-17 15:00:00,2025-05-17 20:00:00,Dernière minute
-12,6,2025-03-21 21:00:00,2025-03-28 21:00:00,Prévente
-13,6,2025-03-30 21:00:00,2025-04-19 21:00:00,Vente générale
-14,6,2025-04-20 16:00:00,2025-04-20 21:00:00,Dernière minute
-15,7,2025-04-14 10:00:00,2025-05-04 10:00:00,Vente générale
-16,8,2025-05-20 10:00:00,2025-06-09 10:00:00,Vente générale
-17,9,2025-04-25 19:00:00,2025-05-02 19:00:00,Prévente
-18,9,2025-05-04 19:00:00,2025-05-24 19:00:00,Vente générale
-19,9,2025-05-25 14:00:00,2025-05-25 19:00:00,Dernière minute
-20,10,2025-06-16 21:00:00,2025-06-23 21:00:00,Prévente
-21,10,2025-06-25 21:00:00,2025-07-15 21:00:00,Vente générale
-22,10,2025-07-16 16:00:00,2025-07-16 21:00:00,Dernière minute
-23,11,2025-06-24 14:00:00,2025-07-14 14:00:00,Vente générale
-24,12,2025-07-16 18:00:00,2025-07-23 18:00:00,Prévente
-25,12,2025-07-25 18:00:00,2025-08-14 18:00:00,Vente générale
-26,12,2025-08-15 13:00:00,2025-08-15 18:00:00,Dernière minute
+id_even,id_even_parent,nom_even,debut_even,fin_even,lieu,capacite_max
+1,,PSG vs Olympique de Marseille,2025-06-19 20:00:00,2025-06-19 23:00:00,Parc des Princes,48000
+2,1,Fan Zone avant PSG – OM,2025-06-19 20:00:00,2025-06-19 20:45:00,Parc des Princes,10000
+3,,PSG vs FC Barcelone,2025-06-01 21:00:00,2025-06-01 23:30:00,Parc des Princes,48000
+4,,Séance d’entraînement ouverte,2025-06-01 18:00:00,2025-06-01 19:30:00,Parc des Princes,10000
+5,,Olympique Lyonnais vs PSG,2025-07-03 20:00:00,2025-07-03 22:45:00,Groupama Stadium,5000
+6,,Liverpool FC vs PSG,2025-06-06 21:00:00,2025-06-06 23:30:00,Anfield,6000
+7,,Stadium Tour,2025-06-21 10:00:00,2025-06-21 12:00:00,Parc des Princes,1500
+8,,Tournée du Trophée Ligue 1,2025-07-27 10:00:00,2025-07-27 18:00:00,Hôtel de Ville de Paris,3000
+9,,PSG Femmes vs Olympique Lyonnais,2025-07-11 19:00:00,2025-07-11 21:45:00,Stade Jean-Bouin,20000
+10,,PSG vs AS Monaco,2025-09-01 21:00:00,2025-09-01 23:30:00,Parc des Princes,48000
+11,,Conférence de presse – veille de match,2025-08-31 14:00:00,2025-08-31 16:00:00,Campus PSG,800
+12,,Match des Légendes PSG pour la charité,2025-10-01 18:00:00,2025-10-01 20:00:00,Parc des Princes,48000
