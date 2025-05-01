@@ -1,0 +1,8 @@
+nom_statut,description_statut
+Standard,Statut de base sans avantage particulier
+Silver,Accès prioritaire 24 h avant la vente générale
+Gold,Accès prioritaire 48 h avant la vente générale et réduction de 5 %
+Platinum,Accès prioritaire 72 h avant la vente générale et réduction de 15 %
+Diamond,Passe Platinum et accès au lounge
+VIP,Accès et placement dédiés dans la zone VIP
+PMR,Placement et assistance pour personnes à mobilité réduite

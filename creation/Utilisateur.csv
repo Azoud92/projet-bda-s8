@@ -1,0 +1,11 @@
+id_utilisateur,email,nom,prenom,hash_mot_de_passe,date_inscription,points_rewards
+1,john92@gmail.com,Dupont,Jean,pwd123,2025-01-10 09:00:00,500
+2,emmar74@outlook.fr,Martin,Émilie,qwerty!,2025-01-12 11:15:00,100
+3,lucie.l@yahoo.com,Leclerc,Lucie,abc12345,2025-02-05 14:45:00,0
+4,paul.tremb@protonmail.com,Tremblay,Paul,hello2025,2025-02-20 08:30:00,350
+5,claire.s@icloud.com,Sauvage,Claire,passw0rd,2025-03-01 16:00:00,50
+6,beno1et@live.fr,Lambert,Benoît,letmein,2025-03-10 10:20:00,605
+7,marie.perr@outlook.com,Perrin,Marie,monchat,2025-03-15 13:55:00,875
+8,rene_gir@free.fr,Girard,René,soleil,2025-04-01 09:40:00,200
+9,fredsch9@yahoo.fr,Schmitt,Frédéric,azerty,2025-04-10 12:10:00,10
+10,anne.dav@protonmail.com,Davies,Anne,0000,2025-04-20 17:25:00,1500
