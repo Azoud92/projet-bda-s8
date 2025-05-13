@@ -1,13 +1,13 @@
-id_even,id_even_parent,nom_even,debut_even,fin_even,lieu,capacite_max
-1,,PSG vs Olympique de Marseille,2025-06-19 20:00:00,2025-06-19 23:00:00,Parc des Princes,48000
-2,1,Fan Zone avant PSG – OM,2025-06-19 20:00:00,2025-06-19 20:45:00,Parc des Princes,10000
-3,,PSG vs FC Barcelone,2025-06-01 21:00:00,2025-06-01 23:30:00,Parc des Princes,48000
-4,,Séance d’entraînement ouverte,2025-06-01 18:00:00,2025-06-01 19:30:00,Parc des Princes,10000
-5,,Olympique Lyonnais vs PSG,2025-07-03 20:00:00,2025-07-03 22:45:00,Groupama Stadium,5000
-6,,Liverpool FC vs PSG,2025-06-06 21:00:00,2025-06-06 23:30:00,Anfield,6000
-7,,Stadium Tour,2025-06-21 10:00:00,2025-06-21 12:00:00,Parc des Princes,1500
-8,,Tournée du Trophée Ligue 1,2025-07-27 10:00:00,2025-07-27 18:00:00,Hôtel de Ville de Paris,3000
-9,,PSG Femmes vs Olympique Lyonnais,2025-07-11 19:00:00,2025-07-11 21:45:00,Stade Jean-Bouin,20000
-10,,PSG vs AS Monaco,2025-09-01 21:00:00,2025-09-01 23:30:00,Parc des Princes,48000
-11,,Conférence de presse – veille de match,2025-08-31 14:00:00,2025-08-31 16:00:00,Campus PSG,800
-12,,Match des Légendes PSG pour la charité,2025-10-01 18:00:00,2025-10-01 20:00:00,Parc des Princes,48000
+id_even,id_even_parent,nom_even,debut_even_jour,debut_even_heure,fin_even_jour,fin_even_heure,lieu,capacite_max
+1,,PSG vs Olympique de Marseille,1025,20,1025,23,Parc des Princes,48000
+2,1,Fan Zone avant PSG – OM,1025,20,1025,21,Parc des Princes,10000
+3,,PSG vs FC Barcelone,1007,21,1007,23,Parc des Princes,48000
+4,,Séance d’entraînement ouverte,1007,18,1007,19,Parc des Princes,10000
+5,,Olympique Lyonnais vs PSG,1039,20,1039,22,Groupama Stadium,5000
+6,,Liverpool FC vs PSG,1012,21,1012,23,Anfield,6000
+7,,Stadium Tour,1027,10,1027,12,Parc des Princes,1500
+8,,Tournée du Trophée Ligue 1,1063,10,1063,18,Hôtel de Ville de Paris,3000
+9,,PSG Femmes vs Olympique Lyonnais,1047,19,1047,21,Stade Jean-Bouin,20000
+10,,PSG vs AS Monaco,1099,21,1099,23,Parc des Princes,48000
+11,,Conférence de presse – veille de match,1098,14,1098,16,Campus PSG,800
+12,,Match des Légendes PSG pour la charité,1129,18,1129,20,Parc des Princes,48000
