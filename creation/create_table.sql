@@ -1,3 +1,16 @@
+-- Fonctions utilitaires pour récupérer le jour et l'heure courants depuis la table TEMPS
+CREATE OR REPLACE FUNCTION current_jour() RETURNS INTEGER AS $$
+BEGIN
+    RETURN (SELECT jour FROM TEMPS);
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION current_heure() RETURNS INTEGER AS $$
+BEGIN
+    RETURN (SELECT heure FROM TEMPS);
+END;
+$$ LANGUAGE plpgsql;
+
 -- Suppression des tables existantes
 DROP TABLE IF EXISTS Utilisateur CASCADE;
 DROP TABLE IF EXISTS Statut CASCADE;
@@ -69,10 +82,15 @@ CREATE TABLE Utilisateur (
     nom VARCHAR(50) NOT NULL,
     prenom VARCHAR(50) NOT NULL,
     hash_mot_de_passe VARCHAR(255) NOT NULL,
-    date_inscription TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_inscription_jour INT NOT NULL DEFAULT current_jour(),
+    date_inscription_heure INT NOT NULL DEFAULT current_heure(),
     points_rewards INT NOT NULL DEFAULT 0,
     CONSTRAINT chk_points_rewards CHECK (points_rewards >= 0),
-    CONSTRAINT chk_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+    CONSTRAINT chk_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
+    CONSTRAINT chk_inscription_jh_range CHECK (
+        date_inscription_jour > 0
+        AND date_inscription_heure >= 0 AND date_inscription_heure <= 23
+    )
 );
 
 -- Statuts (ex : Silver, Gold, Platinium, Diamond, ...)
@@ -85,34 +103,69 @@ CREATE TABLE Statut (
 CREATE TABLE UtilisateurStatut (
     id_utilisateur INT REFERENCES Utilisateur(id_utilisateur) ON DELETE CASCADE,
     nom_statut VARCHAR(50) REFERENCES Statut(nom_statut) ON DELETE CASCADE,
-    debut_acquisition TIMESTAMP NOT NULL,
-    fin_acquisition TIMESTAMP NOT NULL,
+    debut_acquisition_jour INT NOT NULL,
+    debut_acquisition_heure INT NOT NULL,
+    fin_acquisition_jour INT NOT NULL,
+    fin_acquisition_heure INT NOT NULL,
     PRIMARY KEY (id_utilisateur, nom_statut),
-    CONSTRAINT chk_dates_valides CHECK (debut_acquisition < fin_acquisition)
+    CONSTRAINT chk_dates_acquisition CHECK (
+        (fin_acquisition_jour > debut_acquisition_jour)
+        OR (fin_acquisition_jour = debut_acquisition_jour AND fin_acquisition_heure > debut_acquisition_heure)
+    ),
+    CONSTRAINT chk_acquisition_jh_range CHECK (
+        debut_acquisition_jour > 0
+        AND fin_acquisition_jour > 0
+        AND debut_acquisition_heure >= 0 AND debut_acquisition_heure <= 23
+        AND fin_acquisition_heure >= 0 AND fin_acquisition_heure <= 23
+    )
 );
 
 -- Réservations d'événements
 CREATE TABLE Reservation (
     id_resa SERIAL PRIMARY KEY,
     id_utilisateur INT NOT NULL REFERENCES Utilisateur(id_utilisateur) ON DELETE CASCADE,
-    date_resa TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_resa_jour INT NOT NULL DEFAULT current_jour(),
+    date_resa_heure INT NOT NULL DEFAULT current_heure(),
     mode_paiement mode_paiement_enum NOT NULL,
-    date_confirmation TIMESTAMP,
+    date_confirmation_jour INT,
+    date_confirmation_heure INT,
     code_promo VARCHAR(50),
-    CONSTRAINT chk_confirmation_date CHECK (date_confirmation IS NULL OR date_confirmation > date_resa)
+    CONSTRAINT chk_confirmation_date CHECK (
+        date_confirmation_jour IS NULL
+        OR (date_confirmation_jour > date_resa_jour)
+        OR (date_confirmation_jour = date_resa_jour AND date_confirmation_heure > date_resa_heure)
+    ),
+    CONSTRAINT chk_resa_jh_range CHECK (
+        date_resa_jour > 0
+        AND date_resa_heure >= 0 AND date_resa_heure <= 23
+        AND (date_confirmation_jour IS NULL OR date_confirmation_jour > 0)
+        AND (date_confirmation_heure IS NULL OR (date_confirmation_heure >= 0 AND date_confirmation_heure <= 23))
+    )
 );
 
 -- Événements
+
 CREATE TABLE Evenement (
     id_even SERIAL PRIMARY KEY,
     id_even_parent INT REFERENCES Evenement(id_even) ON DELETE CASCADE,
     nom_even VARCHAR(100) NOT NULL,
-    debut_even TIMESTAMP NOT NULL,
-    fin_even TIMESTAMP NOT NULL,
+    debut_even_jour INT NOT NULL,
+    debut_even_heure INT NOT NULL,
+    fin_even_jour INT NOT NULL,
+    fin_even_heure INT NOT NULL,
     lieu VARCHAR(100) NOT NULL,
     capacite_max INT NOT NULL,
     CONSTRAINT chk_even_parent CHECK (id_even_parent IS NULL OR id_even_parent <> id_even),
-    CONSTRAINT chk_dates_valides CHECK (debut_even < fin_even),
+    CONSTRAINT chk_dates_evenement CHECK (
+        (fin_even_jour > debut_even_jour)
+        OR (fin_even_jour = debut_even_jour AND fin_even_heure > debut_even_heure)
+    ),
+    CONSTRAINT chk_even_jh_range CHECK (
+        debut_even_jour > 0
+        AND fin_even_jour > 0
+        AND debut_even_heure >= 0 AND debut_even_heure <= 23
+        AND fin_even_heure >= 0 AND fin_even_heure <= 23
+    ),
     CONSTRAINT chk_capacite_max CHECK (capacite_max > 0)
 );
 
@@ -141,10 +194,21 @@ CREATE TABLE Phase (
 CREATE TABLE CreneauConnexion (
     id_creneau SERIAL PRIMARY KEY,
     id_even INT NOT NULL REFERENCES Evenement(id_even) ON DELETE CASCADE,
-    debut_creneau TIMESTAMP NOT NULL,
-    fin_creneau TIMESTAMP NOT NULL,
+    debut_creneau_jour INT NOT NULL,
+    debut_creneau_heure INT NOT NULL,
+    fin_creneau_jour INT NOT NULL,
+    fin_creneau_heure INT NOT NULL,
     phase VARCHAR(50) NOT NULL REFERENCES Phase(nom_phase) ON DELETE CASCADE,
-    CONSTRAINT chk_dates_valides CHECK (debut_creneau < fin_creneau)
+    CONSTRAINT chk_dates_creneau CHECK (
+        (fin_creneau_jour > debut_creneau_jour)
+        OR (fin_creneau_jour = debut_creneau_jour AND fin_creneau_heure > debut_creneau_heure)
+    ),
+    CONSTRAINT chk_creneau_jh_range CHECK (
+        debut_creneau_jour > 0
+        AND fin_creneau_jour > 0
+        AND debut_creneau_heure >= 0 AND debut_creneau_heure <= 23
+        AND fin_creneau_heure >= 0 AND fin_creneau_heure <= 23
+    )
 );
 
 -- Table de jointure entre Utilisateur et Creneau
@@ -155,15 +219,24 @@ CREATE TABLE UtilisateurCreneau (
 );
 
 -- File d'attente pour les réservations pour la régulation des flux
+
 CREATE TABLE FileAttente (
     id_file SERIAL PRIMARY KEY,
     id_even INT NOT NULL REFERENCES Evenement(id_even) ON DELETE CASCADE,
     id_utilisateur INT NOT NULL REFERENCES Utilisateur(id_utilisateur) ON DELETE CASCADE,
     numero_place_file INT NOT NULL,
-    date_inscription_file TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    date_inscription_file_jour INT NOT NULL DEFAULT current_jour(),
+    date_inscription_file_heure INT NOT NULL DEFAULT current_heure(),
     CONSTRAINT chk_numero_place_file CHECK (numero_place_file > 0),
-    CONSTRAINT chk_date_inscription_file CHECK (date_inscription_file <= CURRENT_TIMESTAMP),
-    CONSTRAINT chk_unique_file UNIQUE (id_even, id_utilisateur)
+    CONSTRAINT chk_unique_file UNIQUE (id_even, id_utilisateur),
+    CONSTRAINT chk_date_inscription_file CHECK (
+        (date_inscription_file_jour < current_jour())
+        OR (date_inscription_file_jour = current_jour() AND date_inscription_file_heure <= current_heure())
+    ),
+    CONSTRAINT chk_file_jh_range CHECK (
+        date_inscription_file_jour > 0
+        AND date_inscription_file_heure >= 0 AND date_inscription_file_heure <= 23
+    )
 );
 
 -- Règles de réservation
@@ -200,29 +273,53 @@ CREATE TABLE RegleTarif (
     id_regle INT NOT NULL PRIMARY KEY REFERENCES RegleResa(id_regle) ON DELETE CASCADE,
     seuil_minimum INT NOT NULL,
     pourcentage_reduction DECIMAL(5, 2) NOT NULL,
-    date_expiration TIMESTAMP NOT NULL,
+    date_expiration_jour INT NOT NULL,
+    date_expiration_heure INT NOT NULL,
     CONSTRAINT chk_seuil_minimum CHECK (seuil_minimum > 0),
     CONSTRAINT chk_pourcentage_reduction CHECK (pourcentage_reduction >= 0 AND pourcentage_reduction <= 100),
-    CONSTRAINT chk_date_expiration CHECK (date_expiration > CURRENT_TIMESTAMP)
+    CONSTRAINT chk_date_expiration CHECK (
+        (date_expiration_jour > current_jour())
+        OR (date_expiration_jour = current_jour() AND date_expiration_heure > current_heure())
+    ),
+    CONSTRAINT chk_tarif_jh_range CHECK (
+        date_expiration_jour > 0
+        AND date_expiration_heure >= 0 AND date_expiration_heure <= 23
+    )
 );
 
 -- Règles d'annulation
 CREATE TABLE RegleAnnulation (
     id_regle INT NOT NULL PRIMARY KEY REFERENCES RegleResa(id_regle) ON DELETE CASCADE,
-    delai_annulation TIMESTAMP NOT NULL,
+    delai_annulation_jour INT NOT NULL,
+    delai_annulation_heure INT NOT NULL,
     penalite_annulation DECIMAL(5, 2) NOT NULL,
     type_annulation type_annulation_enum NOT NULL,
-    CONSTRAINT chk_delai_annulation CHECK (delai_annulation > CURRENT_TIMESTAMP),
-    CONSTRAINT chk_penalite_annulation CHECK (penalite_annulation >= 0 AND penalite_annulation <= 100)
+    CONSTRAINT chk_penalite_annulation CHECK (penalite_annulation >= 0 AND penalite_annulation <= 100),
+    CONSTRAINT chk_delai_annulation CHECK (
+        (delai_annulation_jour > current_jour())
+        OR (delai_annulation_jour = current_jour() AND delai_annulation_heure > current_heure())
+    ),
+    CONSTRAINT chk_annulation_jh_range CHECK (
+        delai_annulation_jour > 0
+        AND delai_annulation_heure >= 0 AND delai_annulation_heure <= 23
+    )
 );
 
 -- Règles d'échange de billets
 CREATE TABLE RegleEchange (
     id_regle INT NOT NULL PRIMARY KEY REFERENCES RegleResa(id_regle) ON DELETE CASCADE,
     plafond_revente DECIMAL(10, 2) NOT NULL,
-    delai_revente TIMESTAMP NOT NULL,
+    delai_revente_jour INT NOT NULL,
+    delai_revente_heure INT NOT NULL,
     CONSTRAINT chk_plafond_revente CHECK (plafond_revente > 0),
-    CONSTRAINT chk_delai_revente CHECK (delai_revente > CURRENT_TIMESTAMP)
+    CONSTRAINT chk_delai_revente CHECK (
+        (delai_revente_jour > current_jour())
+        OR (delai_revente_jour = current_jour() AND delai_revente_heure > current_heure())
+    ),
+    CONSTRAINT chk_echange_jh_range CHECK (
+        delai_revente_jour > 0
+        AND delai_revente_heure >= 0 AND delai_revente_heure <= 23
+    )
 );
 
 -- Table TEMPS pour le contrôle du temps
