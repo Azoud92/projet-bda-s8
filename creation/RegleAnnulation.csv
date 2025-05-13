@@ -1,0 +1,7 @@
+id_regle,delai_annulation_jour,delai_annulation_heure,penalite_annulation,type_annulation
+10,1080,0,0.00,Standard
+11,1080,0,20.00,Standard
+12,1080,0,100.00,Non remboursable
+13,1080,0,0.00,Standard
+14,1080,0,10.00,Standard
+15,1080,0,50.00,Standard

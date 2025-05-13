@@ -1,0 +1,5 @@
+id_regle,nb_max_places_par_utilisateur,nb_max_places_totales
+1,2,100
+2,5,200
+3,10,500
+4,20,1000
