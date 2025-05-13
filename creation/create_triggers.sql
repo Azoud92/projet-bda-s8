@@ -27,16 +27,23 @@ DROP TRIGGER IF EXISTS check_conflit_dates_evenement_update ON Evenement;
 DROP TRIGGER IF EXISTS auto_appliquer_reduction ON Billet;
 DROP TRIGGER IF EXISTS verrou_modification_durant_evenement ON Billet;
 
+-- Fonction retournant l'instant courant en heures cumulées depuis l'origine
+CREATE OR REPLACE FUNCTION current_instant()
+  RETURNS INTEGER AS $$
+BEGIN
+  RETURN (SELECT jour * 24 + heure FROM TEMPS);
+END;
+$$ LANGUAGE plpgsql;
 
 -- Controle de la table TEMPS
 CREATE OR REPLACE FUNCTION controle_temps() RETURNS TRIGGER AS $$
 BEGIN
-  IF TG_OPNAME = ’UPDATE’ THEN
+  IF TG_OP = 'UPDATE' THEN
     IF NEW.jour < OLD.jour THEN RAISE EXCEPTION 'Impossible';
     ELSIF NEW.jour = OLD.jour AND NEW.heure < OLD.heure
     THEN RAISE EXCEPTION 'Impossible';
     END IF;
-  ELSIF TG_OPNAME = ’INSERT’ THEN
+  ELSIF TG_OP = 'INSERT' THEN
     IF (SELECT COUNT(*) FROM TEMPS) > 0 THEN RAISE EXCEPTION 'Impossible';
     END IF;
   END IF;
@@ -77,7 +84,7 @@ RETURNS TRIGGER AS $$
 BEGIN
   IF NEW.statut_billet = 'Confirmé' AND OLD.statut_billet IS DISTINCT FROM 'Confirmé' THEN
     UPDATE Utilisateur
-    SET points_rewards = points_rewards + NEW.prix
+    SET points_rewards = points_rewards + NEW.prix_individuel
     WHERE id_utilisateur = (
       SELECT id_utilisateur
       FROM Reservation
@@ -101,7 +108,7 @@ BEGIN
   IF OLD.statut_billet = 'Confirmé' AND NEW.statut_billet IS DISTINCT FROM 'Confirmé' THEN
     UPDATE Utilisateur
     SET points_rewards = GREATEST(
-      points_rewards - OLD.prix,
+      points_rewards - OLD.prix_individuel,
       0
     )
     WHERE id_utilisateur = (
@@ -175,8 +182,15 @@ BEGIN
       AND LOWER(b.prenom_billet) = LOWER(NEW.prenom_billet)
       AND b.statut_billet != 'Annulé'
       AND (
-        e_nouveau.debut_even < e_exist.fin_even AND
-        e_nouveau.fin_even > e_exist.debut_even
+        (e_nouveau.debut_even_jour < e_exist.fin_even_jour
+          OR (e_nouveau.debut_even_jour = e_exist.fin_even_jour
+          AND e_nouveau.debut_even_heure < e_exist.fin_even_heure)
+        )
+        AND
+        ( e_nouveau.fin_even_jour > e_exist.debut_even_jour
+          OR (e_nouveau.fin_even_jour = e_exist.debut_even_jour
+          AND e_nouveau.fin_even_heure > e_exist.debut_even_heure)
+        )
       )
   ) THEN
     RAISE EXCEPTION
@@ -187,7 +201,6 @@ BEGIN
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-
 
 CREATE TRIGGER check_conflit_horaire_billet
 BEFORE INSERT ON Billet
@@ -203,7 +216,8 @@ BEGIN
       SELECT 1
       FROM Evenement e
       WHERE e.id_even = NEW.id_even
-        AND e.debut_even < (CURRENT_TIMESTAMP + INTERVAL '24 hours')
+        -- on compare l'horaire de début en heures cumulées avec l'heure actuelle + 24h
+        AND (e.debut_even_jour * 24 + e.debut_even_heure) < (current_instant() + 24)
     ) THEN
       RAISE EXCEPTION
         'Impossible d''annuler le billet : l''événement % commence dans moins de 24h.',
@@ -225,21 +239,30 @@ CREATE OR REPLACE FUNCTION verifier_quota_utilisateur()
 RETURNS TRIGGER AS $$
 DECLARE
   user_id INT;
-  resa_date TIMESTAMP;
+  resa_date INT;
   statut_utilisateur VARCHAR(50);
   quota_max INT;
   total_billets_utilisateur INT;
 BEGIN
   -- On récup. l'utilisateur lié au billet et la date de réservation
-  SELECT r.id_utilisateur, r.date_resa INTO user_id, resa_date
+  SELECT
+    r.id_utilisateur,
+    (r.date_resa_jour * 24 + r.date_resa_heure)
+  INTO
+    user_id,
+    resa_date
   FROM Reservation r
   WHERE r.id_resa = NEW.id_resa;
 
   -- On récup. le statut Accor actif de l'utilisateur (celui en cours de validité)
-  SELECT us.nom_statut INTO statut_utilisateur
+  SELECT us.nom_statut
+  INTO statut_utilisateur
   FROM UtilisateurStatut us
   WHERE us.id_utilisateur = user_id
-    AND resa_date BETWEEN us.debut_acquisition AND us.fin_acquisition
+    AND resa_date BETWEEN
+        (us.debut_acquisition_jour * 24 + us.debut_acquisition_heure)
+      AND
+        (us.fin_acquisition_jour * 24 + us.fin_acquisition_heure)
   LIMIT 1;
 
   IF statut_utilisateur IS NULL THEN
@@ -257,7 +280,8 @@ BEGIN
       AND rs.nom_statut = statut_utilisateur
   LOOP
     -- Nombre de billets actifs (hors "Annulé") que l'utilisateur a déjà pour cet événement
-    SELECT COUNT(*) INTO total_billets_utilisateur
+    SELECT COUNT(*)
+    INTO total_billets_utilisateur
     FROM Billet b
     JOIN Reservation r ON r.id_resa = b.id_resa
     WHERE r.id_utilisateur = user_id
@@ -265,7 +289,8 @@ BEGIN
       AND b.statut_billet != 'Annulé';
 
     IF total_billets_utilisateur >= quota_max THEN
-      RAISE EXCEPTION 'Quota dépassé pour % (% - statut %), événement % : max % billets.',
+      RAISE EXCEPTION
+        'Quota dépassé pour % (% - statut %), événement % : max % billets.',
         user_id, NEW.nom_billet, statut_utilisateur, NEW.id_even, quota_max;
     END IF;
   END LOOP;
@@ -287,7 +312,7 @@ BEGIN
     SELECT 1
     FROM Evenement e
     WHERE e.id_even = NEW.id_even
-      AND e.fin_even < CURRENT_TIMESTAMP
+      AND (e.fin_even_jour * 24 + e.fin_even_heure) < current_instant()
   ) THEN
     RAISE EXCEPTION
       'Impossible de modifier ce billet : l''événement % est déjà terminé.', NEW.id_even;
@@ -365,7 +390,7 @@ FOR EACH ROW
 WHEN (NEW.statut_billet IS DISTINCT FROM OLD.statut_billet)
 EXECUTE PROCEDURE attribuer_utilisateur_creneau();
 
--- Mise à jour automatique des places dans la file d’attente
+-- Mise à jour automatique des places dans la file d'attente
 CREATE OR REPLACE FUNCTION maj_file_attente_apres_sortie()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -436,8 +461,11 @@ EXECUTE PROCEDURE verifier_coherence_place_file();
 CREATE OR REPLACE FUNCTION verifier_dates_reservation()
 RETURNS trigger AS $$
 BEGIN
-  IF NEW.date_confirmation IS NOT NULL AND NEW.date_confirmation < NEW.date_resa THEN
-    RAISE EXCEPTION 'La date de confirmation doit être postérieure ou égale à la date de réservation.';
+  IF NEW.date_confirmation_jour IS NOT NULL
+     AND ((NEW.date_confirmation_jour * 24 + NEW.date_confirmation_heure)
+          < (NEW.date_resa_jour * 24 + NEW.date_resa_heure)) THEN
+    RAISE EXCEPTION
+      'La date de confirmation doit être postérieure ou égale à la date de réservation.';
   END IF;
   RETURN NEW;
 END;
@@ -451,7 +479,7 @@ EXECUTE PROCEDURE verifier_dates_reservation();
 
 -- À la mise à jour
 CREATE TRIGGER verifier_dates_reservation_update
-BEFORE UPDATE OF date_confirmation, date_resa ON Reservation
+BEFORE UPDATE OF date_resa_jour, date_resa_heure, date_confirmation_jour, date_confirmation_heure ON Reservation
 FOR EACH ROW
 EXECUTE PROCEDURE verifier_dates_reservation();
 
@@ -464,9 +492,9 @@ BEGIN
   FROM Reservation r
   WHERE Billet.id_resa = r.id_resa
     AND Billet.statut_billet = 'Réservé'
-    AND r.date_confirmation IS NULL
+    AND r.date_confirmation_jour IS NULL
     -- la date de réservation est plus ancienne que 1 heure
-    AND r.date_resa < (CURRENT_TIMESTAMP - INTERVAL '1 hour');
+    AND (r.date_resa_jour * 24 + r.date_resa_heure) < (current_instant() - 1);
   
   RETURN NEW;
 END;
@@ -477,18 +505,23 @@ AFTER UPDATE ON TEMPS
 FOR EACH ROW
 EXECUTE PROCEDURE expiration_reservation();
 
+-- Vérification que l'événement n'a pas déjà commencé avant d'inscrire un billet
 CREATE OR REPLACE FUNCTION verifier_billet_evenement_deja_commence()
 RETURNS trigger AS $$
 DECLARE
-   event_start TIMESTAMP;
+   event_start INTEGER;
 BEGIN
-   SELECT debut_even INTO event_start
+   -- On calcule l'instant de début de l'événement en heures cumulées
+   SELECT (debut_even_jour * 24 + debut_even_heure)
+   INTO event_start
      FROM Evenement
     WHERE id_even = NEW.id_even;
 
    -- Vérifie si l'événement a déjà commencé
-   IF CURRENT_TIMESTAMP >= event_start THEN
-      RAISE EXCEPTION 'Impossible d''inscrire un billet : l''événement % a déjà commencé.', NEW.id_even;
+   IF current_instant() >= event_start THEN
+      RAISE EXCEPTION
+        'Impossible d''inscrire un billet : l''événement % a déjà commencé.',
+        NEW.id_even;
    END IF;
    
    RETURN NEW;
@@ -521,7 +554,8 @@ CREATE OR REPLACE FUNCTION confirmer_billets_apres_confirmation_resa()
 RETURNS trigger AS $$
 BEGIN
   -- Vérifie si la date de confirmation a été définie et que l'ancienne valeur était NULL
-  IF NEW.date_confirmation IS NOT NULL AND OLD.date_confirmation IS NULL THEN
+  IF NEW.date_confirmation_jour IS NOT NULL
+     AND OLD.date_confirmation_jour IS NULL THEN
     -- Met à jour le statut des billets associés à la réservation
     UPDATE Billet
     SET statut_billet = 'Confirmé'
@@ -534,28 +568,38 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER auto_confirmer_billets
-AFTER UPDATE OF date_confirmation ON Reservation
+AFTER UPDATE OF date_resa_jour, date_resa_heure, date_confirmation_jour, date_confirmation_heure ON Reservation
 FOR EACH ROW
-WHEN (NEW.date_confirmation IS NOT NULL)
+WHEN (NEW.date_confirmation_jour IS NOT NULL)
 EXECUTE PROCEDURE confirmer_billets_apres_confirmation_resa();
 
 -- Vérification de la cohérence des dates d'un événement par rapport à son parent
 CREATE OR REPLACE FUNCTION verifier_conflit_dates_evenement()
 RETURNS trigger AS $$
 DECLARE
-    parent_debut TIMESTAMP;
-    parent_fin TIMESTAMP;
+    parent_debut INT;
+    parent_fin INT;
 BEGIN
   -- Vérifie si l'événement a un parent
   IF NEW.id_even_parent IS NOT NULL THEN
-      SELECT debut_even, fin_even INTO parent_debut, parent_fin
+      -- Récupère l’instant de début et de fin de l'événement parent en heures cumulées
+      SELECT
+        (debut_even_jour * 24 + debut_even_heure),
+        (fin_even_jour * 24 + fin_even_heure)
+      INTO
+        parent_debut, parent_fin
       FROM Evenement
       WHERE id_even = NEW.id_even_parent;
+
       -- Vérifie si les dates du sous-événement sont incluses dans celles de l'événement parent
-      IF NEW.debut_even < parent_debut OR NEW.fin_even > parent_fin THEN
-          RAISE EXCEPTION 'Les dates du sous-événement (id_even = %) doivent être incluses dans celles de l’événement parent (id_even_parent = %).', NEW.id_even, NEW.id_even_parent;
+      IF (NEW.debut_even_jour * 24 + NEW.debut_even_heure) < parent_debut
+         OR (NEW.fin_even_jour * 24 + NEW.fin_even_heure) > parent_fin THEN
+          RAISE EXCEPTION
+            'Les dates du sous-événement (id_even = %) doivent être incluses dans celles de l''événement parent (id_even_parent = %).',
+            NEW.id_even, NEW.id_even_parent;
       END IF;
   END IF;
+
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -566,10 +610,11 @@ FOR EACH ROW
 EXECUTE PROCEDURE verifier_conflit_dates_evenement();
 
 CREATE TRIGGER check_conflit_dates_evenement_update
-BEFORE UPDATE OF debut_even, fin_even ON Evenement
+BEFORE UPDATE OF debut_even_jour, debut_even_heure, fin_even_jour, fin_even_heure ON Evenement
 FOR EACH ROW
 EXECUTE PROCEDURE verifier_conflit_dates_evenement();
 
+-- Application des réductions tarifaires basées sur le temps défini dans la table TEMPS
 CREATE OR REPLACE FUNCTION appliquer_reduction_tarif()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -590,7 +635,7 @@ BEGIN
   JOIN RegleResaEvenement rre ON rt.id_regle = rre.id_regle
   WHERE rre.id_even = NEW.id_even
     AND points_utilisateur >= rt.seuil_minimum
-    AND rt.date_expiration > CURRENT_TIMESTAMP
+    AND (rt.date_expiration_jour * 24 + rt.date_expiration_heure) > current_instant()
   ORDER BY rt.pourcentage_reduction DESC
   LIMIT 1;
   
@@ -609,17 +654,22 @@ BEFORE INSERT ON Billet
 FOR EACH ROW
 EXECUTE PROCEDURE appliquer_reduction_tarif();
 
+-- Interdiction de modifier un billet pendant la durée de l'événement
 CREATE OR REPLACE FUNCTION interdire_modification_durant_evenement()
 RETURNS TRIGGER AS $$
 BEGIN
   IF EXISTS (
-    SELECT 1 FROM Evenement e
+    SELECT 1
+    FROM Evenement e
     WHERE e.id_even = NEW.id_even
-      AND CURRENT_TIMESTAMP BETWEEN e.debut_even AND e.fin_even
+      AND current_instant() 
+          BETWEEN (e.debut_even_jour * 24 + e.debut_even_heure)
+              AND (e.fin_even_jour * 24 + e.fin_even_heure)
   ) THEN
     RAISE EXCEPTION
       'Impossible de modifier ce billet : l''événement % est en cours.', NEW.id_even;
   END IF;
+
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
