@@ -362,7 +362,7 @@ BEGIN
   LEFT JOIN UtilisateurCreneau uc ON cc.id_creneau = uc.id_creneau
   WHERE cc.id_even = id_evenement
   GROUP BY cc.id_creneau
-  ORDER BY COUNT(uc.id_utilisateur) ASC, cc.debut_creneau ASC
+  ORDER BY COUNT(uc.id_utilisateur) ASC, (cc.debut_creneau_jour * 24 + cc.debut_creneau_heure) ASC
   LIMIT 1;
 
   -- Si aucun créneau trouvé, on bloque

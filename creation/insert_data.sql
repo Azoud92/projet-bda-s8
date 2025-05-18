@@ -1,5 +1,8 @@
 BEGIN;
 
+-- Désactivation temporaire du trigger de contrôle de temps
+ALTER TABLE TEMPS DISABLE TRIGGER controle_temps_trigger;
+
 -- Suppression des données précédentes
 TRUNCATE TABLE 
     Billet,
@@ -18,7 +21,8 @@ TRUNCATE TABLE
     RegleTarif,
     RegleEchange,
     RegleAnnulation,
-    RegleResa
+    RegleResa,
+    TEMPS
 RESTART IDENTITY CASCADE;
 
 -- Chargement des CSV
@@ -40,5 +44,9 @@ RESTART IDENTITY CASCADE;
 \copy RegleResaStatut(id_regle,nom_statut) FROM 'RegleResaStatut.csv' WITH (FORMAT csv, HEADER);
 \copy RegleResaEvenement(id_regle,id_even) FROM 'RegleResaEvenement.csv' WITH (FORMAT csv, HEADER);
 \copy FileAttente(id_file,id_even,id_utilisateur,numero_place_file,date_inscription_file_jour,date_inscription_file_heure) FROM 'FileAttente.csv' WITH (FORMAT csv, HEADER);
+
+-- Réactivation du trigger de contrôle de temps
+ALTER TABLE TEMPS ENABLE TRIGGER controle_temps_trigger;
+
 COMMIT;
 
