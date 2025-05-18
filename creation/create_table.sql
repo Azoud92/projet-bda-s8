@@ -327,3 +327,21 @@ CREATE TABLE TEMPS (
     jour INTEGER NOT NULL,
     heure INTEGER NOT NULL CHECK (heure >= 0 AND heure < 24)
 );
+
+-- Indexes
+
+-- 1. Pour toutes les manipulations sur les billets (capacités, conflits, annulations, quotas…)
+CREATE INDEX idx_billet_evenement ON Billet(id_even);
+CREATE INDEX idx_billet_reservation ON Billet(id_resa);
+
+-- 2. Pour l’assignation de créneaux et l'équilibrage
+CREATE INDEX idx_creneau_evenement ON CreneauConnexion(id_even);
+CREATE INDEX idx_util_creneau_creneau ON UtilisateurCreneau(id_creneau);
+
+-- 3. Pour la file d’attente (mise à jour & vérifications de place)
+CREATE INDEX idx_file_evenement ON FileAttente(id_even);
+CREATE INDEX idx_file_utilisateur ON FileAttente(id_utilisateur);
+
+-- 4. Pour l’application des règles de quota / tarif
+CREATE INDEX idx_regle_evenement ON RegleResaEvenement(id_even);
+CREATE INDEX idx_regle_statut ON RegleResaStatut(nom_statut);
